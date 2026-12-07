@@ -1,0 +1,12 @@
+The fonts in this folder are served under the SIL Open Font License, Version 1.1.
+https://openfontlicense.org
+
+figtree.woff2
+  Figtree. Copyright 2022 The Figtree Project Authors.
+  https://github.com/erikdkennedy/figtree
+
+geist-mono.woff2
+  Geist Mono. Copyright 2024 The Geist Project Authors.
+  https://github.com/vercel/geist-font
+
+Both files are the Latin subsets, unmodified, as distributed by Google Fonts.
