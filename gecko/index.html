@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gecko: Local AI, finally finished</title>
+<meta name="description" content="gecko is an open-source coding agent and chat app for any model, the ones on your laptop and the ones you rent, with every chat synced end-to-end encrypted between your devices.">
+<meta name="theme-color" content="#F5F7F1">
+<link rel="canonical" href="https://divyambanga.github.io/gecko/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="gecko: Local AI, finally finished">
+<meta property="og:description" content="A coding agent in your terminal, a desktop app and your phone, on any model you run or rent. Synced end-to-end encrypted between your devices.">
+<meta property="og:url" content="https://divyambanga.github.io/gecko/">
+<meta property="og:image" content="https://divyambanga.github.io/gecko/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.className = 'js';</script>
+<style>
+/* gecko, the website. One typeface, ink on a pale page, one green. Nothing is loaded from anywhere else. */
+@font-face{font-family:"Figtree"; src:url(fonts/figtree.woff2) format("woff2"); font-weight:300 900; font-display:swap}
+@font-face{font-family:"Geist Mono"; src:url(fonts/geist-mono.woff2) format("woff2"); font-weight:100 900; font-display:swap}
+
+:root{
+  color-scheme:light;
+  --bg:#F5F7F1; --ink:#131714; --fg2:#3A423B; --muted:#5E665E; --line:#D6DBCD; --line2:#BEC5B4; --g:#2FA862;
+  /* the app's own dark theme, for the windows */
+  --a-bg:#131514; --a-side:#161C18; --a-panel:#171A19; --a-surface:#222624; --a-raised:rgba(255,255,255,.07); --a-card:rgba(255,255,255,.04);
+  --a-line:rgba(255,255,255,.07); --a-line2:rgba(255,255,255,.11); --a-fg:#ECEEEC; --a-fg2:#B4B9B6; --a-muted:#9BA19E; --a-faint:#8B918E; --a-g:#62C98A;
+  --ui:"Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --pad:clamp(20px, 5vw, 72px);
+  --gap:clamp(84px, 11vw, 164px);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+body{margin:0; background:var(--bg); color:var(--ink); font:17px/1.55 var(--ui); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; text-rendering:optimizeLegibility; overflow-x:clip}
+h1,h2,h3,h4,p,dl,dd,ul,ol,figure{margin:0}
+ul,ol{padding:0; list-style:none}
+a{color:inherit}
+button{font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; -webkit-tap-highlight-color:transparent}
+svg{display:block}
+:focus-visible{outline:2px solid var(--ink); outline-offset:3px; border-radius:6px}
+.mono{font-family:var(--mono)}
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+.wrap{max-width:1344px; margin:0 auto; padding:0 var(--pad)}
+/* the full stop after a headline is the one green thing on the page */
+h1 i, h2 i{font-style:normal; color:var(--g)}
+
+/* buttons: the text colour on the background colour, as in the app */
+.btn{display:inline-flex; align-items:center; gap:10px; height:48px; padding:0 24px; border-radius:999px; background:var(--ink); color:var(--bg); font-weight:500; font-size:16px; text-decoration:none; white-space:nowrap; transition:background .16s var(--ease), transform .16s var(--ease)}
+.btn:hover{background:#2B322C}
+.btn:active{transform:scale(.98)}
+.btn.sm{height:38px; padding:0 17px; font-size:14.5px}
+.link{display:inline-flex; align-items:center; gap:9px; font-weight:500; font-size:16px; text-decoration:none; padding:8px 2px; border-radius:6px}
+.link span{border-bottom:1px solid var(--line2); transition:border-color .16s}
+.link:hover span{border-color:var(--ink)}
+.link svg{width:11px; height:11px; fill:currentColor}
+
+/* nav */
+.nav{display:flex; align-items:center; justify-content:space-between; gap:24px; height:76px}
+.brand{display:inline-flex; align-items:center; gap:9px; font-weight:600; font-size:20px; letter-spacing:-.03em; text-decoration:none; border-radius:8px}
+.brand svg{width:25px; height:25px; fill:var(--g); transition:transform .28s cubic-bezier(.34,1.45,.64,1)}
+.brand:hover svg{transform:rotate(-14deg)}
+.nav nav{display:flex; align-items:center; gap:clamp(18px, 2.6vw, 34px); font-size:15px}
+.nav nav a:not(.btn){text-decoration:none; color:var(--fg2); border-radius:6px}
+.nav nav a:not(.btn):hover{color:var(--ink)}
+
+/* hero */
+.hero{display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:clamp(32px, 5vw, 88px); align-items:end; padding-top:clamp(44px, 7.2vw, 104px)}
+h1{font-size:clamp(50px, 7.4vw, 108px); line-height:.95; letter-spacing:-.045em; font-weight:500; margin-left:-.04em; white-space:nowrap}
+.hero .side{padding-bottom:clamp(4px, .9vw, 14px)}
+.lede{font-size:clamp(18px, 1.5vw, 21px); line-height:1.47; color:var(--fg2); max-width:31em; text-wrap:pretty}
+.cta{display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; margin-top:28px}
+.fine{margin-top:16px; font-size:14px; color:var(--muted)}
+
+/* the stage: the real app's layout, drawn in the page. Everything inside is sized in em, and 1em is 1/120 of its width,
+   so the three windows scale together like a picture and stay text. */
+.stage-wrap{container-type:inline-size; margin-top:clamp(48px, 6.4vw, 92px)}
+.stage{position:relative; height:74em; font-size:.8333cqw; font-family:var(--ui); color:var(--a-fg); line-height:1.45; cursor:default}
+.win{position:absolute; overflow:hidden; background:var(--a-bg); border-radius:1.3em; box-shadow:0 0 0 1px rgba(19,23,20,.9), 0 2.6em 6em -1.6em rgba(19,23,20,.34)}
+.stage .mk{fill:var(--a-g)}
+.stage svg.ic{width:1.6em; height:1.6em; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round}
+
+.app{left:5em; top:0; width:92em; height:64em; display:grid; grid-template-columns:18em minmax(0,1fr) 22em}
+.app .side{background:var(--a-side); border-right:1px solid var(--a-line); padding:0 .8em; font-size:1.3em; color:var(--a-fg2)}
+.side-top{display:flex; align-items:center; gap:.5em; height:3.38em; padding:0 .55em; color:var(--a-fg); font-weight:600; font-size:1.23em; letter-spacing:-.03em}
+.side-top .mk{width:1.25em; height:1.25em}
+.app .row{height:2.6em; line-height:2.6em; padding:0 .77em; border-radius:.6em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.app .row.strong{color:var(--a-fg); font-weight:500}
+.app .row.cur{background:var(--a-raised); color:var(--a-fg)}
+.app .lab{font-size:.9em; color:var(--a-faint); padding:1.5em .85em .5em}
+
+.conv{position:relative; display:flex; flex-direction:column; min-width:0}
+.bar{display:flex; align-items:center; height:4.4em; padding:0 1.2em; border-bottom:1px solid var(--a-line); color:var(--a-muted)}
+.sw{display:flex; padding:.3em; border-radius:999px; background:var(--a-card)}
+.sw span{display:grid; place-items:center; width:3.2em; height:2.4em; border-radius:999px}
+.sw span.on{background:var(--a-raised); color:var(--a-fg)}
+.bar b{position:absolute; left:0; right:0; text-align:center; font-weight:400; font-size:1.3em; color:var(--a-fg2); pointer-events:none}
+.msgs{padding:2em 4em 0; font-size:1.3em}
+.you{width:fit-content; margin-left:auto; padding:.6em 1.1em; border-radius:1.38em; background:var(--a-raised)}
+.reply{margin-top:1.3em}
+.reply .mk{width:2em; height:2em; margin-bottom:.85em}
+.reply h4{font-size:1.12em; font-weight:600; margin:0 0 .6em; letter-spacing:-.01em}
+.reply p{margin-bottom:.82em; line-height:1.6; max-width:33em}
+.reply b{font-weight:600}
+.acts{display:flex; gap:1.4em; font-size:.88em; color:var(--a-faint); margin-top:1.2em}
+.composer{position:absolute; left:3em; right:3em; bottom:2em; height:8.4em; border-radius:1.8em; background:#1B1F1D; border:1px solid var(--a-line2); padding:1.5em 1.5em 0 1.9em}
+.composer .ph{font-size:1.5em; color:var(--a-faint)}
+.crow{position:absolute; left:1.5em; right:1.2em; bottom:1em; display:flex; align-items:center; gap:.9em; color:var(--a-fg2)}
+.crow .sp{flex:1}
+.model{display:inline-flex; align-items:center; gap:.4em; font-size:1.3em; color:var(--a-muted); padding:.3em .5em; border-radius:.6em}
+.model svg{width:1.05em; height:1.05em; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round}
+.send{display:grid; place-items:center; width:3.2em; height:3.2em; border-radius:50%; background:rgba(255,255,255,.1); color:var(--a-muted)}
+/* the model menu is open, and it works: a model on this laptop and a model you rent are rows in one list */
+.menu{position:absolute; right:1.2em; bottom:calc(100% + .9em); width:25em; padding:.6em; border-radius:1.5em; background:var(--a-surface); border:1px solid var(--a-line2); box-shadow:0 1.6em 3.6em rgba(0,0,0,.42)}
+.menu p{font-size:1.15em; color:var(--a-faint); padding:.55em .8em .3em}
+.menu button{display:flex; align-items:center; gap:.6em; width:100%; text-align:left; font-size:1.3em; padding:.52em .62em; border-radius:.62em; color:var(--a-fg2); transition:background .12s}
+.menu button:hover{background:rgba(255,255,255,.05)}
+.menu button[aria-pressed="true"]{background:var(--a-raised); color:var(--a-fg)}
+.menu button small{margin-left:auto; font-size:.86em; color:var(--a-faint)}
+.menu button::before{content:""; flex:none; width:.46em; height:.46em; border-radius:50%; border:1.5px solid var(--a-faint)}
+.menu button[aria-pressed="true"]::before{background:var(--a-g); border-color:var(--a-g)}
+.stage :focus-visible{outline-color:var(--a-fg2)}
+
+.panel{background:var(--a-panel); border-left:1px solid var(--a-line); padding:4.4em 1.3em 0}
+.panel h5{margin:0 0 .6em; padding-left:.3em; font-size:1.15em; font-weight:400; color:var(--a-faint)}
+.card{border-radius:1.2em; background:var(--a-card); margin-bottom:1.7em}
+.card div{display:flex; justify-content:space-between; gap:1em; padding:.78em .92em; font-size:1.25em}
+.card div + div{border-top:1px solid var(--a-line)}
+.card span{color:var(--a-muted); white-space:nowrap}
+.card .sub{display:block; padding-top:0; margin-top:-.25em; font-size:1.02em; color:var(--a-faint); border-top:0!important}
+.card svg{display:block; width:100%; height:2.6em; margin:-.1em 0 .1em}
+.card .meter{display:block; height:.34em; margin:0 .92em .85em; padding:0; border-radius:9px; background:rgba(255,255,255,.1); border-top:0!important}
+.card .meter::after{content:""; display:block; width:70%; height:100%; border-radius:9px; background:var(--a-fg2)}
+
+.term{left:0; top:43em; width:46em; height:31em; background:#0F1110; font-family:var(--mono)}
+.term-top{display:flex; align-items:center; gap:.6em; height:3.3em; padding:0 1.2em; background:#171A19; font-family:var(--ui); font-size:1.15em; color:var(--a-fg2)}
+.term-top .mk{width:1.2em; height:1.2em}
+.term pre{margin:0; padding:1.3em 1.7em 0; font:inherit; font-size:1.13em; line-height:1.62; color:var(--a-fg); white-space:pre-wrap}
+.term .g{color:var(--a-g)} .term .r{color:#F0857A} .term .d{color:var(--a-faint)}
+.term .in{display:block; margin:.7em 0 .5em; padding:.42em 0; border-top:1px solid rgba(98,201,138,.55); border-bottom:1px solid rgba(98,201,138,.55); color:var(--a-faint)}
+.term .in::before{content:""; display:inline-block; width:.55em; height:1.15em; margin-right:.25em; vertical-align:-.2em; background:var(--a-fg2)}
+
+.phone{position:absolute; right:0; top:20em; width:24.5em; height:54em; border-radius:3.6em; background:var(--a-bg); border:.55em solid #262A28; box-shadow:0 0 0 1px rgba(19,23,20,.9), 0 2.6em 6em -1.6em rgba(19,23,20,.4); overflow:hidden; display:flex; flex-direction:column}
+.ph-status{display:flex; justify-content:space-between; align-items:center; padding:1.3em 2.2em .4em; font-size:1.05em; font-weight:600}
+.ph-status::after{content:""; width:1.9em; height:.9em; border-radius:.3em; border:1px solid var(--a-fg2); box-shadow:inset 1.1em 0 0 var(--a-fg2)}
+.ph-island{position:absolute; top:1em; left:50%; width:7.4em; height:2.1em; margin-left:-3.7em; border-radius:2em; background:#000}
+.ph-head{padding:1.1em 1.6em .9em; text-align:center; font-size:1.2em; color:var(--a-fg2)}
+.ph-body{flex:1; min-height:0; overflow:hidden; padding:.4em 1.4em 0; font-size:1.22em}
+.ph-body .you{font-size:1em; max-width:86%}
+.ph-body .reply .mk{width:1.7em; height:1.7em}
+.ph-body .reply p{line-height:1.5; margin-bottom:.7em}
+.ph-comp{margin:0 .9em .9em; padding:1em 1.2em .8em; border-radius:2.2em; background:#1B1F1D; border:1px solid var(--a-line2)}
+.ph-comp .ph{font-size:1.4em; color:var(--a-faint)}
+.ph-comp .crow{position:static; margin-top:.9em}
+.ph-comp .send{width:2.8em; height:2.8em}
+.ph-home{width:9em; height:.42em; margin:0 auto .7em; border-radius:9px; background:var(--a-fg2); flex:none}
+
+.note{margin-top:22px; font:12.5px/1.5 var(--mono); color:var(--muted); text-align:center}
+.note .narrow{display:none}
+
+/* the ledger: each claim on this page, kept as a number */
+.ledger{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); margin-top:clamp(44px, 5.4vw, 76px); border-top:1px solid var(--line)}
+.ledger div{padding:22px 24px 0 0}
+.ledger div + div{padding-left:24px; border-left:1px solid var(--line)}
+.ledger dt{font-size:clamp(34px, 4.1vw, 58px); line-height:1; letter-spacing:-.04em; font-weight:500; font-variant-numeric:tabular-nums}
+.ledger dd{margin-top:11px; font-size:15px; line-height:1.4; color:var(--muted); max-width:15em}
+
+/* sections share one two-column grid: what a thing is on the left, the telling of it on the right */
+section{margin-top:var(--gap)}
+.cols{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.18fr); column-gap:clamp(32px, 6vw, 104px)}
+h2{font-size:clamp(31px, 3.9vw, 54px); line-height:1.04; letter-spacing:-.035em; font-weight:500; text-wrap:balance}
+h2 .dim{color:var(--muted)}
+.prose p{font-size:clamp(18px, 1.42vw, 20.5px); line-height:1.55; color:var(--fg2); max-width:33em; text-wrap:pretty}
+.prose p + p{margin-top:1.05em}
+.prose strong{font-weight:500; color:var(--ink)}
+
+.rows{margin-top:clamp(36px, 4.4vw, 60px); border-top:1px solid var(--line)}
+.rows > li{padding:clamp(26px, 2.9vw, 40px) 0; border-bottom:1px solid var(--line)}
+h3{font-size:clamp(21px, 1.9vw, 26px); line-height:1.2; letter-spacing:-.02em; font-weight:500}
+.rows p{color:var(--fg2); max-width:35em; text-wrap:pretty}
+.spec{margin-top:14px; font:12.5px/1.65 var(--mono); color:var(--muted); max-width:46em}
+.spec code, .prose code, .faq code{font:inherit; font-family:var(--mono)}
+.faq code, .prose code{font-size:.9em}
+
+/* sealed: one switch shows this page the way a relay holds it */
+.seal{display:none; margin-top:20px}
+.js .seal{display:block}
+.seal button{display:inline-flex; align-items:center; gap:10px; height:42px; padding:0 18px; border-radius:999px; border:1px solid var(--line2); font-size:15px; font-weight:500; transition:border-color .16s, background .16s}
+.seal button:hover{border-color:var(--ink)}
+.seal button::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--g)}
+.seal small{display:block; margin-top:10px; font-size:13.5px; color:var(--muted); max-width:34em}
+.sealbar{position:fixed; z-index:20; left:50%; bottom:22px; transform:translate(-50%, 16px); display:flex; align-items:center; gap:14px; max-width:calc(100vw - 24px); padding:9px 9px 9px 20px; border-radius:999px; background:var(--ink); color:var(--bg); font-size:14.5px; box-shadow:0 0 0 1px rgba(255,255,255,.16), 0 14px 40px rgba(19,23,20,.3); opacity:0; visibility:hidden; transition:opacity .2s, transform .28s var(--ease), visibility 0s .28s}
+.sealbar.on{opacity:1; visibility:visible; transform:translate(-50%, 0); transition-delay:0s}
+.sealbar button{height:34px; padding:0 15px; border-radius:999px; background:var(--bg); color:var(--ink); font-weight:500; font-size:14px; flex:none}
+.sealbar :focus-visible{outline-color:var(--bg)}
+
+/* the demo */
+.film{position:relative; margin-top:clamp(30px, 3.6vw, 48px); border-radius:clamp(12px, 1.6vw, 22px); overflow:hidden; background:#0B0D0C; aspect-ratio:16/9; box-shadow:0 0 0 1px rgba(19,23,20,.9)}
+.film video{display:block; width:100%; height:100%; object-fit:cover}
+.film .play{position:absolute; inset:0; display:grid; place-items:center; width:100%; background:rgba(11,13,12,.16); transition:background .2s}
+.film .play:hover{background:rgba(11,13,12,0)}
+.film .play span{display:grid; place-items:center; width:clamp(64px, 7vw, 92px); aspect-ratio:1; border-radius:50%; background:var(--bg); transition:transform .2s cubic-bezier(.34,1.45,.64,1)}
+.film .play:hover span{transform:scale(1.06)}
+.film .play svg{width:28%; fill:var(--ink); margin-left:6%}
+.film .play:focus-visible{outline-offset:-6px; outline-color:var(--bg)}
+.film.playing .play{display:none}
+.cap{margin-top:16px; font-size:14.5px; color:var(--muted); max-width:52em}
+
+/* where it stands */
+.stand{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.18fr); column-gap:clamp(32px, 6vw, 104px); margin-top:clamp(36px, 4.4vw, 60px)}
+.stand h3{display:flex; align-items:center; gap:10px; padding-bottom:16px; border-bottom:1px solid var(--ink); font-size:17px; letter-spacing:0}
+.stand h3::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--g)}
+.stand .next h3::before{background:none; border:1.5px solid var(--muted)}
+.stand li{display:grid; grid-template-columns:minmax(0, 10.5em) minmax(0,1fr); gap:4px 20px; padding:15px 0; border-bottom:1px solid var(--line)}
+.stand li b{font-weight:500}
+.stand li span{color:var(--muted)}
+.stand .next li{grid-template-columns:1fr; color:var(--fg2)}
+
+/* questions */
+.faq{border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{display:flex; justify-content:space-between; align-items:center; gap:20px; padding:19px 0; font-size:clamp(18px, 1.42vw, 20.5px); font-weight:500; letter-spacing:-.012em; cursor:pointer; list-style:none; border-radius:6px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:""; flex:none; width:13px; height:13px; background:linear-gradient(var(--ink),var(--ink)) center/100% 1.5px no-repeat, linear-gradient(var(--ink),var(--ink)) center/1.5px 100% no-repeat; transition:transform .2s var(--ease)}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{padding:0 44px 22px 0; color:var(--fg2); max-width:38em; text-wrap:pretty}
+
+/* the end */
+.end h2{font-size:clamp(40px, 6.6vw, 96px); line-height:.98; letter-spacing:-.042em; max-width:11em}
+.end .prose{margin-top:clamp(22px, 2.4vw, 34px)}
+.end a:not(.btn){text-decoration:underline; text-decoration-color:var(--line2); text-underline-offset:3px; text-decoration-thickness:1px}
+.end a:not(.btn):hover{text-decoration-color:var(--ink)}
+footer{display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px 32px; margin-top:var(--gap); padding:22px 0 34px; border-top:1px solid var(--line); font-size:14px; color:var(--muted)}
+footer span:first-child{display:inline-flex; align-items:center; gap:8px}
+footer svg{width:16px; height:16px; fill:var(--g)}
+
+/* arriving: the page settles the way the app opens. Quick, once, and not at all if you ask for less motion. */
+@media (prefers-reduced-motion:no-preference){
+  .js .rise{animation:rise .52s var(--ease) both; animation-delay:calc(var(--d, 0) * 70ms)}
+  .js .stage > *{animation:rise .62s var(--ease) both}
+  .js .stage .app{animation-delay:.28s} .js .stage .term{animation-delay:.4s} .js .stage .phone{animation-delay:.5s}
+  @keyframes rise{from{opacity:0; transform:translateY(12px)}}
+}
+@media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} *{transition:none!important} }
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr; row-gap:26px}
+  h1{font-size:clamp(40px, 12.8vw, 84px)}
+  .cols{grid-template-columns:1fr; row-gap:22px}
+  .rows > li{row-gap:10px}
+  .stand{grid-template-columns:1fr; row-gap:44px}
+  .ledger{grid-template-columns:repeat(2, minmax(0,1fr)); row-gap:26px}
+  .ledger div:nth-child(3){padding-left:0; border-left:0}
+  .ledger div:nth-child(n+3){border-top:1px solid var(--line); margin-top:0}
+}
+/* on a phone, the phone is the picture */
+@media (max-width:720px){
+  body{font-size:16.5px}
+  .nav{height:64px}
+  .nav nav a:not(.btn){display:none}
+  .stage{font-size:10.6px; height:auto}
+  .app, .term, .note .wide{display:none}
+  .note .narrow{display:inline}
+  .phone{position:relative; top:0; margin:0 auto; width:26.5em; height:50em}
+  .stand li{grid-template-columns:1fr}
+  .faq p{padding-right:0}
+  .sealbar{font-size:13.5px; padding-left:16px; gap:10px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="foot" viewBox="0 0 100 100"><path d="M34.73 89.31C33.47 89.42 32.16 89.42 30.93 89.18C29.9 88.99 28.85 88.66 27.91 88.2C27.03 87.78 26.18 87.23 25.45 86.59C24.77 85.99 24.15 85.28 23.64 84.54C23.06 83.69 22.59 82.73 22.27 81.76C21.99 80.93 21.82 80.05 21.72 79.18C21.58 77.89 21.71 76.53 21.89 75.24C22.26 72.68 23.68 70.32 24.54 67.85C25.38 65.45 26.72 63.14 27.02 60.64C27.14 59.56 27.23 58.43 27.1 57.35C26.99 56.44 26.76 55.52 26.43 54.66C26.08 53.75 25.59 52.87 25.02 52.07C24.32 51.09 23.42 50.21 22.46 49.47C21.67 48.86 20.8 48.29 19.88 47.9C19.33 47.67 18.74 47.47 18.16 47.36C17.27 47.19 16.32 47.42 15.41 47.33C14.57 47.24 13.71 47.13 12.9 46.87C12.09 46.61 11.3 46.23 10.58 45.77C9.82 45.28 9.11 44.66 8.51 43.98C7.95 43.35 7.45 42.62 7.07 41.86C6.68 41.08 6.38 40.22 6.21 39.37C6.03 38.54 5.97 37.65 6.02 36.8C6.07 35.92 6.25 35.02 6.53 34.18C6.81 33.35 7.22 32.53 7.71 31.8C8.21 31.07 8.83 30.38 9.5 29.8C10.15 29.25 10.89 28.76 11.65 28.39C12.43 28.02 13.28 27.74 14.12 27.58C15.02 27.41 15.97 27.37 16.88 27.45C17.75 27.53 18.63 27.73 19.44 28.03C20.25 28.32 21.03 28.74 21.73 29.23C22.46 29.74 23.13 30.37 23.69 31.06C24.24 31.72 24.71 32.47 25.06 33.25C25.43 34.06 25.66 34.96 25.83 35.83C26.06 36.98 25.86 38.21 26.08 39.36C26.27 40.35 26.57 41.35 26.96 42.28C27.57 43.76 28.52 45.15 29.53 46.41C30.5 47.61 31.61 48.79 32.87 49.68C33.71 50.28 34.61 50.85 35.58 51.2C36.19 51.43 36.84 51.64 37.48 51.69C37.91 51.72 38.35 51.71 38.77 51.65C39.28 51.57 39.8 51.4 40.27 51.18C40.79 50.95 41.3 50.62 41.73 50.25C42.23 49.83 42.64 49.29 43.02 48.77C43.82 47.67 44.33 46.35 44.8 45.08C45.6 42.93 45.99 40.57 46.15 38.28C46.27 36.47 46.31 34.59 45.96 32.81C45.74 31.71 45.42 30.6 44.98 29.56C44.4 28.19 43.21 27.11 42.64 25.72C42.48 25.34 42.33 24.94 42.21 24.55C41.85 23.35 41.65 22.07 41.66 20.82C41.66 19.93 41.74 19.01 41.95 18.15C42.16 17.32 42.49 16.49 42.9 15.75C43.33 14.98 43.88 14.25 44.49 13.63C45.11 13 45.82 12.44 46.58 12C47.32 11.56 48.16 11.22 48.99 10.99C49.82 10.76 50.72 10.63 51.58 10.63C52.45 10.62 53.35 10.75 54.19 10.97C55.02 11.2 55.86 11.54 56.61 11.97C57.36 12.41 58.09 12.97 58.7 13.59C59.32 14.21 59.87 14.94 60.3 15.7C60.72 16.44 61.05 17.27 61.26 18.09C61.49 18.94 61.59 19.86 61.58 20.75C61.56 21.62 61.41 22.5 61.21 23.35C60.96 24.38 60.62 25.42 60.14 26.36C59.99 26.65 59.84 26.93 59.67 27.2C58.96 28.33 57.7 29.04 56.89 30.1C56.28 30.88 55.72 31.73 55.25 32.61C54.33 34.37 53.87 36.39 53.48 38.34C53.01 40.71 52.64 43.22 52.96 45.62C53.05 46.31 53.12 47.03 53.35 47.69C53.51 48.11 53.68 48.55 53.94 48.92C54.12 49.19 54.34 49.45 54.58 49.66C54.81 49.85 55.06 50.03 55.33 50.16C55.62 50.3 55.94 50.4 56.26 50.46C56.64 50.54 57.05 50.54 57.44 50.51C58.04 50.48 58.63 50.28 59.2 50.1C60.68 49.62 61.99 48.65 63.27 47.76C65.3 46.34 67.23 44.64 68.75 42.69C69.64 41.54 70.5 40.31 71.09 38.99C71.68 37.7 71.81 36.22 72.3 34.89C72.55 34.22 72.78 33.55 73.11 32.92C73.7 31.77 74.5 30.68 75.43 29.78C76.06 29.18 76.77 28.61 77.53 28.17C78.27 27.75 79.09 27.43 79.91 27.21C80.75 26.99 81.65 26.87 82.51 26.88C83.39 26.88 84.3 27.01 85.15 27.25C85.99 27.49 86.83 27.86 87.58 28.31C88.32 28.75 89.02 29.3 89.62 29.91C90.22 30.53 90.75 31.25 91.16 32.01C91.59 32.77 91.92 33.61 92.13 34.46C92.34 35.32 92.45 36.24 92.42 37.12C92.4 37.98 92.26 38.86 92.02 39.68C91.76 40.53 91.38 41.38 90.91 42.14C90.46 42.86 89.89 43.55 89.27 44.13C88.64 44.72 87.9 45.24 87.14 45.65C86.37 46.06 85.51 46.37 84.66 46.58C83.43 46.89 82.11 46.76 80.83 46.87C79.72 46.97 78.57 46.96 77.49 47.21C76.21 47.5 74.97 48.08 73.78 48.66C71.44 49.81 69.27 51.46 67.37 53.24C66.06 54.47 64.68 55.74 63.78 57.29C63.44 57.87 63.08 58.47 62.9 59.11C62.78 59.51 62.69 59.93 62.68 60.35C62.66 60.72 62.69 61.12 62.78 61.48C62.85 61.79 62.96 62.11 63.11 62.39C63.27 62.69 63.5 62.97 63.73 63.23C64.07 63.61 64.51 63.92 64.95 64.19C65.69 64.67 66.58 64.94 67.43 65.21C68.81 65.64 70.3 65.89 71.74 65.91C72.84 65.92 73.99 65.88 75.04 65.57C75.44 65.46 75.84 65.32 76.21 65.14C76.9 64.8 77.41 64.14 78.06 63.71C78.78 63.23 79.54 62.75 80.34 62.43C81.17 62.1 82.08 61.88 82.97 61.78C83.82 61.69 84.71 61.72 85.55 61.85C86.43 61.99 87.32 62.26 88.13 62.62C88.9 62.97 89.64 63.43 90.29 63.95C91 64.52 91.64 65.21 92.16 65.94C92.65 66.63 93.06 67.39 93.35 68.18C93.67 69.02 93.88 69.94 93.96 70.84C94.03 71.7 94 72.61 93.84 73.46C93.69 74.31 93.42 75.16 93.05 75.94C92.67 76.74 92.17 77.52 91.6 78.2C91.04 78.85 90.38 79.44 89.68 79.92C88.96 80.42 88.14 80.83 87.31 81.12C86.47 81.42 85.55 81.61 84.65 81.66C83.8 81.72 82.91 81.66 82.07 81.49C81.22 81.32 80.36 81.03 79.58 80.64C78.82 80.26 78.08 79.77 77.44 79.21C76.78 78.62 76.23 77.89 75.68 77.18C75.26 76.63 74.97 75.95 74.49 75.47C74.05 75.03 73.5 74.69 72.96 74.37C72.11 73.86 71.15 73.48 70.19 73.21C68.97 72.87 67.63 72.77 66.36 72.76C64.72 72.75 63.05 73 61.47 73.4C59.36 73.92 57.3 74.87 55.41 75.93C53.14 77.21 51.18 79.07 49.14 80.73C47.1 82.39 45.36 84.45 43.18 85.9C41.81 86.82 40.37 87.74 38.84 88.33C37.59 88.8 36.26 89.17 34.93 89.3C34.86 89.3 34.8 89.31 34.73 89.31Z"/></symbol></svg>
+
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="gecko, back to the top"><svg aria-hidden="true"><use href="#foot"/></svg>gecko</a>
+    <nav aria-label="Site">
+      <a href="#what">What it does</a>
+      <a href="#demo">Demo</a>
+      <a href="#status">Status</a>
+      <a href="#questions">Questions</a>
+      <a class="btn sm" href="mailto:dbanga@uwaterloo.ca?subject=gecko%20early%20access&amp;body=Hi%2C%0A%0AI%20would%20like%20to%20try%20gecko.%0A%0AWhat%20I%20would%20run%20it%20on%3A%0AModels%20or%20keys%20I%20use%3A%0A">Request early access</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <h1 class="rise">Local AI,<br>finally finished<i>.</i></h1>
+      <div class="side rise" style="--d:1">
+        <p class="lede">gecko is an open-source coding agent and chat app for any model, the ones that run on your laptop and the ones you rent. It lives in your terminal, on your desktop and on your phone, and every chat syncs between them end-to-end encrypted.</p>
+        <div class="cta">
+          <a class="btn" href="mailto:dbanga@uwaterloo.ca?subject=gecko%20early%20access&amp;body=Hi%2C%0A%0AI%20would%20like%20to%20try%20gecko.%0A%0AWhat%20I%20would%20run%20it%20on%3A%0AModels%20or%20keys%20I%20use%3A%0A">Request early access</a>
+          <a class="link" href="#demo"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5.6v8.8L9 5z"/></svg><span>Watch the one-minute demo</span></a>
+        </div>
+        <p class="fine">Free and open source under Apache-2.0. No account.</p>
+      </div>
+    </div>
+
+    <!-- The desktop app, the terminal agent and the phone, with one conversation open on two of them. -->
+    <div class="stage-wrap">
+      <div class="stage" role="group" aria-label="gecko on a desktop, in a terminal and on a phone. The model menu works.">
+        <div class="win app">
+          <div class="side">
+            <div class="side-top"><svg class="mk" aria-hidden="true"><use href="#foot"/></svg>gecko</div>
+            <div class="row strong">New chat</div>
+            <div class="row">Search</div>
+            <div class="lab">Today</div>
+            <div class="row cur">Plan four days in Lisbon</div>
+            <div class="row">Why does my Python script say ModuleNotFound</div>
+            <div class="row">Explain end-to-end encryption like I'm ten</div>
+            <div class="lab">Yesterday</div>
+            <div class="row">Give me five names for a pet gecko</div>
+            <div class="row">Draft a kind reply to my landlord</div>
+          </div>
+          <div class="conv">
+            <div class="bar">
+              <div class="sw" aria-hidden="true">
+                <span class="on"><svg class="ic" viewBox="0 0 16 16"><path d="M2.8 3.6h10.4v7H7.6l-2.9 2.3v-2.3H2.8z"/></svg></span>
+                <span><svg class="ic" viewBox="0 0 16 16"><path d="M5.8 5 2.8 8l3 3M10.2 5l3 3-3 3"/></svg></span>
+              </div>
+              <b>Plan four days in Lisbon</b>
+            </div>
+            <div class="msgs">
+              <p class="you">Plan four days in Lisbon</p>
+              <div class="reply">
+                <svg class="mk" aria-hidden="true"><use href="#foot"/></svg>
+                <h4>Four days in Lisbon</h4>
+                <p><b>Day 1, Alfama.</b> Walk up to the castle early, then get lost in the lanes on the way down. Fado in the evening.</p>
+                <p><b>Day 2, Belém.</b> The monastery, the tower, and pastéis de Belém still warm.</p>
+                <p><b>Day 3, Sintra.</b> Forty minutes by train. Book Pena Palace for the first slot.</p>
+                <div class="acts"><span>Copy</span><span>Retry</span><span>Second opinion</span></div>
+              </div>
+            </div>
+            <div class="composer">
+              <span class="ph">Reply</span>
+              <div class="crow">
+                <span class="sp"></span>
+                <span class="model"><span data-model-name>qwen3.5:9b</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span>
+                <span class="send"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.6V3.6M4.4 7.1 8 3.5l3.6 3.6"/></svg></span>
+              </div>
+              <div class="menu" id="models">
+                <p>On this laptop</p>
+                <button type="button" aria-pressed="true" data-model="qwen3.5:9b" data-ran="This laptop" data-cost="free" data-spent="$0.00" data-sent="0 B" data-cap="sent from this machine while the model is local">qwen3.5:9b <small>Ollama</small></button>
+                <p>With your keys</p>
+                <button type="button" aria-pressed="false" data-model="Opus 5.5" data-ran="Anthropic" data-cost="about 2¢" data-spent="$0.02" data-sent="1.2 kB" data-cap="sent to Anthropic, under your own key">Claude Opus 5.5 <small>Anthropic</small></button>
+                <button type="button" aria-pressed="false" data-model="Sonnet 5.5" data-ran="AWS Bedrock" data-cost="under 1¢" data-spent="$0.01" data-sent="1.2 kB" data-cap="sent to Bedrock, under your own key">Claude Sonnet 5.5 <small>Bedrock</small></button>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <h5>This chat</h5>
+            <div class="card">
+              <div>Model <span data-model-name>qwen3.5:9b</span></div>
+              <div>Ran on <span data-ran>This laptop</span></div>
+              <div>Cost <span data-cost>free</span></div>
+            </div>
+            <h5>This computer</h5>
+            <div class="card">
+              <div>Processor <span>41%</span></div>
+              <div class="sub"><svg viewBox="0 0 200 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7 26 19 58 21 96 19 128 17 160 12 184 10 200 9" fill="none" stroke="#B4B9B6" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>8 threads, last 5 min</div>
+              <div>Memory <span>22.2 of 31.6 GB</span></div>
+              <div class="meter"></div>
+            </div>
+            <h5>Local model</h5>
+            <div class="card">
+              <div>qwen3.5:9b <span>6.6 GB</span></div>
+              <div class="sub">All on the GPU, 32k context</div>
+            </div>
+            <h5>December</h5>
+            <div class="card">
+              <div>Spent <span data-spent>$0.00</span></div>
+              <div>On this laptop <span>46 calls</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="win term">
+          <div class="term-top"><svg class="mk" aria-hidden="true"><use href="#foot"/></svg>gecko in ~/code/shop</div>
+<pre><span class="d">&gt;</span> npm test fails. Find out why and fix it.
+The quantity test fails: 2 × 250 + 100 should be 678 with tax, and we get 395. <span class="g">total</span> never looks at <span class="g">qty</span>.
+<span class="d">Can I change cart.js?  1 Allow  2 Don't allow</span>
+<span class="d">You allowed it.</span>
+<span class="r">- sum + item.price, 0);</span>
+<span class="g">+ sum + item.price * (item.qty ?? 1), 0);</span>
+Fixed. Both tests pass.
+<span class="g">▖▝▖▝</span> <span class="d">Done in 8 s, 4 steps. /undo puts the file back.</span>
+<span class="in">Ask anything</span><span class="d">claude-sonnet-5-5 · ~/code/shop · / for commands</span></pre>
+        </div>
+
+        <div class="phone">
+          <div class="ph-island"></div>
+          <div class="ph-status">9:41</div>
+          <div class="ph-head">Plan four days in Lisbon</div>
+          <div class="ph-body">
+            <p class="you">Plan four days in Lisbon</p>
+            <div class="reply">
+              <svg class="mk" aria-hidden="true"><use href="#foot"/></svg>
+              <h4>Four days in Lisbon</h4>
+              <p><b>Day 1, Alfama.</b> Walk up to the castle early, then get lost in the lanes on the way down. Fado in the evening.</p>
+              <p><b>Day 2, Belém.</b> The monastery, the tower, and pastéis de Belém still warm.</p>
+              <p><b>Day 3, Sintra.</b> Forty minutes by train. Book Pena Palace for the first slot.</p>
+            </div>
+          </div>
+          <div class="ph-comp">
+            <span class="ph">Reply</span>
+            <div class="crow">
+              <span class="sp"></span>
+              <button type="button" class="model" id="phoneModel" aria-label="Switch model"><span data-model-name>qwen3.5:9b</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+              <span class="send"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.6V3.6M4.4 7.1 8 3.5l3.6 3.6"/></svg></span>
+            </div>
+          </div>
+          <div class="ph-home"></div>
+        </div>
+      </div>
+    </div>
+    <p class="note"><span class="wide">The model menu in that window works. Pick one and watch the numbers.</span><span class="narrow">The model name on that phone works. Tap it and watch the numbers.</span><br>The phone is a design. iPhone and Android come next.</p>
+
+    <dl class="ledger" aria-label="What this page claims, as numbers">
+      <div><dt data-sent>0 B</dt><dd data-cap>sent from this machine while the model is local</dd></div>
+      <div><dt>0 B</dt><dd>readable by the relay that syncs your devices</dd></div>
+      <div><dt>0 files</dt><dd>changed before the agent has asked you</dd></div>
+      <div><dt>0</dt><dd>accounts to create. Your account is a key pair</dd></div>
+    </dl>
+
+    <section class="cols" id="why">
+      <h2>Open models are close now. <span class="dim">What's missing is everything around them<i>.</i></span></h2>
+      <div class="prose">
+        <p>Run a model locally today and you get a chat window on one computer. No agent that can fix your code, no phone, quiet failures, and a second app the moment you need a frontier model.</p>
+        <p><strong>gecko is the rest of the product.</strong> A model on your laptop and Claude Opus are two entries in the same menu, with the same agent, the same history and the same chats on every device.</p>
+        <p>It is local-first by design and cloud-capable by default. The cloud carries the hardest work today, and as local models catch up you switch routes, not apps.</p>
+      </div>
+    </section>
+
+    <section id="what">
+      <h2>What it does<i>.</i></h2>
+      <ul class="rows">
+        <li class="cols">
+          <h3>An agent that works in your code, and asks first</h3>
+          <div>
+            <p>Type a task and gecko reads, runs and edits until it is done. It asks before it changes a file or runs a command, you can steer it while it works, and <code class="mono">/undo</code> puts back whatever a turn changed. In the terminal, in the desktop app, or headless in a script.</p>
+            <p class="spec">Bash and PowerShell, Read, Edit, Write, Glob, Grep, web fetch and search, background tasks, todos, and skills in Claude Code's format</p>
+          </div>
+        </li>
+        <li class="cols">
+          <h3>Every model in one menu</h3>
+          <div>
+            <p>Local runtimes sit next to the API keys you already hold, and you switch between them mid-conversation. Every call is priced from the provider's own usage report. Local runs are free, and gecko shows that too.</p>
+            <p class="spec">Ollama, LM Studio, llama.cpp, Anthropic, OpenAI, AWS Bedrock, Microsoft Foundry, and any OpenAI-compatible endpoint</p>
+          </div>
+        </li>
+        <li class="cols">
+          <h3>One workspace on every device</h3>
+          <div>
+            <p>The terminal, the desktop app and a browser tab share one log. Start a chat on one and read the reply on the next as it is written. A browser with no model of its own can borrow your laptop's. iPhone and Android come next.</p>
+            <p class="spec">Windows, macOS and Linux. Every device keeps a full copy, so it works on a plane</p>
+          </div>
+        </li>
+        <li class="cols">
+          <h3>Sealed before it leaves</h3>
+          <div>
+            <p>Every event is encrypted on the device that wrote it. The relay in the middle stores and orders bytes it can't read. There is no account server: a new device joins with a code and six digits, 24 words bring everything back, and private chats never leave the laptop.</p>
+            <p class="spec">XChaCha20-Poly1305 and Ed25519, all with libsodium. No custom cryptography</p>
+            <div class="seal" data-keep>
+              <button type="button" id="seal" aria-pressed="false">See this page as the relay does</button>
+              <small>A picture of the idea. Real events are padded and encrypted, not shuffled.</small>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section id="demo">
+      <h2>See it in a minute<i>.</i></h2>
+      <div class="film" id="film">
+        <video src="demo.mp4" poster="poster.jpg" preload="none" playsinline aria-label="A one-minute tour of gecko"></video>
+        <button type="button" class="play" aria-label="Play the one-minute demo"><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5.6v8.8L9 5z"/></svg></span></button>
+      </div>
+      <p class="cap">The desktop app and the terminal agent in this video are the real apps, with the model's turns scripted for the recording. The phone screens are designs. The phone apps come next.</p>
+    </section>
+
+    <section id="status">
+      <div class="cols">
+        <h2>Where it stands<i>.</i></h2>
+        <div class="prose"><p>We started gecko in November 2026. This is what runs today and what comes next, so you know what you are asking for.</p></div>
+      </div>
+      <div class="stand">
+        <div>
+          <h3>Runs today</h3>
+          <ul>
+            <li><b>Terminal agent</b><span>Windows, macOS and Linux. Interactive, or headless in scripts and CI.</span></li>
+            <li><b>Desktop app</b><span>Windows, built from source. Chat, private chats, and Code mode with review and undo.</span></li>
+            <li><b>Web app</b><span>A browser tab is a device of its own, with its own keys.</span></li>
+            <li><b>Encrypted sync</b><span>Pairing, a 24-word recovery phrase, and removing a device with key rotation.</span></li>
+            <li><b>Your own relay</b><span>On any machine with Node, or on Cloudflare's free plan.</span></li>
+          </ul>
+        </div>
+        <div class="next">
+          <h3>Next</h3>
+          <ul>
+            <li>An installer, so nothing is built from source.</li>
+            <li>iPhone and Android, with an agent's requests on your lock screen.</li>
+            <li>A relay and a web app run by the project, so sync needs no setup.</li>
+            <li>The rest of the agent's window: a file tree, a terminal and a preview.</li>
+            <li>A manager for local models that says what fits your machine.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="cols" id="questions">
+      <h2>Fair questions<i>.</i></h2>
+      <div class="faq">
+        <details>
+          <summary>Is this another wrapper around an AI API?</summary>
+          <p>No. gecko has its own agent kernel, tool pack, encrypted log, sync protocol and relay. The model is the one part it doesn't make. Which model you use, and where it runs, is your choice and can change without changing anything else.</p>
+        </details>
+        <details>
+          <summary>Can a model on my laptop really be my main model?</summary>
+          <p>For chat, often yes. For agentic coding it depends on the model and the machine. Run <code>gecko models test</code> and gecko tells you whether a model is fit for agents, for chat only, or broken here. That is why local and cloud are two routes in one app, so you can use each where it is strongest.</p>
+        </details>
+        <details>
+          <summary>Does my data leave my machine?</summary>
+          <p>Only where you send it. A local model runs on your machine. A cloud model receives the conversation you send it, under your own key and that provider's terms. Sync sends only sealed events, which the relay can't read. Private chats never leave the device.</p>
+        </details>
+        <details>
+          <summary>Who runs the relay, and what can it see?</summary>
+          <p>You can run your own, and a relay run by the project is on the way. Either way it sees metadata, which device wrote how many padded bytes, when, and from where, but never what you wrote. Every event is sealed on your device before it leaves.</p>
+        </details>
+        <details>
+          <summary>What does gecko cost?</summary>
+          <p>Nothing. It is open source under Apache-2.0, with no account and no subscription. You pay your providers for what you use with your own keys, and local models cost only electricity.</p>
+        </details>
+        <details>
+          <summary>Why not point another coding agent at a local model?</summary>
+          <p>You can, with some of them. But they are tuned for frontier models, and they stop at the terminal. gecko's harness is tuned per model, from context size to repairing a small model's tool calls, and the same conversations are in your desktop app and, next, on your phone.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="end" id="access">
+      <h2>Early access is by email<i>.</i></h2>
+      <div class="prose">
+        <p>gecko is built by <a href="https://github.com/DivyamBanga" rel="noopener">Divyam Banga</a> and <a href="https://github.com/Vibhor7-7" rel="noopener">Vibhor Sharma</a>. The repository opens with the first public release. Until then, write to us and say what you would run it on.</p>
+      </div>
+      <div class="cta"><a class="btn" href="mailto:dbanga@uwaterloo.ca?subject=gecko%20early%20access&amp;body=Hi%2C%0A%0AI%20would%20like%20to%20try%20gecko.%0A%0AWhat%20I%20would%20run%20it%20on%3A%0AModels%20or%20keys%20I%20use%3A%0A">Request early access</a></div>
+    </section>
+  </main>
+
+  <footer>
+    <span><svg aria-hidden="true"><use href="#foot"/></svg>gecko. Apache-2.0. © 2026 The gecko authors.</span>
+    <span>This page sets no cookies and loads nothing from anyone else.</span>
+  </footer>
+</div>
+
+<div class="sealbar" id="sealbar" data-keep role="status"><span>This is the page as a relay holds it.</span><button type="button" id="unseal">Read it again</button></div>
+
+<script>
+(() => {
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The model menu. A model on this laptop and one you rent are rows in the same list, and the ledger keeps count.
+  const options = $$('#models button');
+  const pick = (btn) => {
+    unseal();
+    options.forEach((o) => o.setAttribute('aria-pressed', String(o === btn)));
+    const d = btn.dataset;
+    const put = (key, value) => $$(`[data-${key}]:not(button)`).forEach((el) => { el.textContent = value; });
+    put('model-name', d.model); put('ran', d.ran); put('cost', d.cost); put('spent', d.spent); put('sent', d.sent); put('cap', d.cap);
+  };
+  options.forEach((o) => o.addEventListener('click', () => pick(o)));
+  // on a phone only the phone is drawn, so its model name steps through the same list
+  document.getElementById('phoneModel').addEventListener('click', () => {
+    const i = options.findIndex((o) => o.getAttribute('aria-pressed') === 'true');
+    pick(options[(i + 1) % options.length]);
+  });
+
+  // The demo plays where it sits.
+  const film = document.getElementById('film');
+  const video = film.querySelector('video');
+  film.querySelector('.play').addEventListener('click', () => { film.classList.add('playing'); video.controls = true; video.play(); });
+
+  // Sealed. Every letter becomes another of about the same width, so the page keeps its shape and loses its meaning,
+  // which is what a relay is left with. Heights are held while it lasts, so nothing jumps.
+  const groups = ['ijl', 'ftr', 'acesxzvyk', 'bdghnopqu', 'mw', 'IJ', 'EFLPSTZ', 'ABCDGHKNOQRUVXY', 'MW', '0123456789'];
+  const like = {};
+  groups.forEach((g) => [...g].forEach((c) => { like[c] = g; }));
+  const shuffle = (text) => text.replace(/[a-zA-Z0-9]/g, (c) => { const g = like[c]; return g[Math.floor(Math.random() * g.length)]; });
+  const sealBtn = document.getElementById('seal');
+  const bar = document.getElementById('sealbar');
+  let held = null;
+
+  const seal = () => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeValue.trim() && !n.parentElement.closest('[data-keep], script, style')) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    const blocks = new Set();
+    nodes.forEach((n) => { let el = n.parentElement; while (el && getComputedStyle(el).display.startsWith('inline')) el = el.parentElement; if (el && el !== document.body) blocks.add(el); });
+    const sizes = [...blocks].map((el) => [el, el.getBoundingClientRect().height]);
+    sizes.forEach(([el, h]) => { el.dataset.h = el.style.height; el.dataset.o = el.style.overflow; el.style.height = h + 'px'; el.style.overflow = 'hidden'; });
+    const from = sealBtn.getBoundingClientRect().top;
+    const order = nodes.map((n) => ({ n, was: n.nodeValue, far: Math.abs(n.parentElement.getBoundingClientRect().top - from) })).sort((a, b) => a.far - b.far);
+    held = { order, blocks: sizes.map((s) => s[0]) };
+    spread(order, (o) => { o.n.nodeValue = shuffle(o.was); });
+    sealBtn.setAttribute('aria-pressed', 'true');
+    bar.classList.add('on');
+  };
+  const unseal = () => {
+    if (!held) return;
+    const { order, blocks } = held;
+    held = null;
+    spread(order, (o) => { o.n.nodeValue = o.was; }, () => blocks.forEach((el) => { el.style.height = el.dataset.h; el.style.overflow = el.dataset.o; delete el.dataset.h; delete el.dataset.o; }));
+    sealBtn.setAttribute('aria-pressed', 'false');
+    bar.classList.remove('on');
+  };
+  // it spreads outward from the switch over about a third of a second
+  function spread(list, each, done) {
+    if (reduce) { list.forEach(each); if (done) done(); return; }
+    const step = Math.ceil(list.length / 20);
+    let i = 0;
+    const tick = () => { list.slice(i, i + step).forEach(each); i += step; if (i < list.length) requestAnimationFrame(tick); else if (done) done(); };
+    tick();
+  }
+  sealBtn.addEventListener('click', () => (held ? unseal() : seal()));
+  document.getElementById('unseal').addEventListener('click', unseal);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') unseal(); });
+  let wide = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; unseal(); } });
+})();
+</script>
+</body>
+</html>
